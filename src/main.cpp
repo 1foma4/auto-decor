@@ -314,7 +314,7 @@ protected:
 
         auto applySpr = ButtonSprite::create("Apply Decor", "bigFont.fnt", "GJ_button_01.png", 0.7f);
         applySpr->setScale(0.62f);
-        m_buttonMenu->addChildAtPosition(CCMenuItemSpriteExtra::create(applySpr, this, menu_selector(AutoDecorPopup::onApplyDecor)), Anchor::BottomCenter, {0.f, 18.f});
+        m_buttonMenu->addChildAtPosition(CCMenuItemSpriteExtra::create(applySpr, this, menu_selector(AutoDecorPopup::onApplyDecor)), Anchor::Bottom, {0.f, 18.f});
 
         this->refreshColorUI();
         this->refreshModeAndDensityUI();
