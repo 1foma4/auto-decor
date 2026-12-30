@@ -204,7 +204,7 @@ protected:
     bool init(EditorUI* editorUI) {
         if (!Popup::init(450.f, 290.f)) return false;
         m_editorUI = editorUI;
-        this->setTitle("AUTO DECOR v0.2");
+        this->setTitle("AUTO DECOR v0.2.3");
 
         m_headerBadgeLabel = CCLabelBMFont::create("", "goldFont.fnt");
         m_headerBadgeLabel->setScale(0.45f);
@@ -438,20 +438,24 @@ protected:
 
         if (auto a = eff->getColorAction(chBase)) { a->m_fromColor = g_settings.baseColor; a->m_fromOpacity = 1.f; a->m_blending = false; }
         if (auto a = eff->getColorAction(chGlow)) { a->m_fromColor = g_settings.baseColor; a->m_fromOpacity = g_settings.glowBrightness; a->m_blending = true; }
-        if (auto a = eff->getColorAction(chDark)) { a->m_fromColor = scaleColor(g_settings.baseColor, 0.18f); a->m_fromOpacity = 1.f; a->m_blending = false; }
+        if (auto a = eff->getColorAction(chDark)) { a->m_fromColor = scaleColor(g_settings.baseColor, 0.16f); a->m_fromOpacity = 1.f; a->m_blending = false; }
         if (auto a = eff->getColorAction(chVoid)) { a->m_fromColor = {10, 10, 12}; a->m_fromOpacity = 1.f; a->m_blending = false; }
 
         int groupID = g_settings.autoGroups ? this->findFreeGroupID(lel) : 0;
         auto created = CCArray::create();
+
         auto spawn = [&](int id, CCPoint pos, float rot, float sc, int z, int ch) {
             if (auto p = lel->createObject(id, pos, true)) {
-                p->setRotation(rot); p->setScale(sc); p->m_zOrder = z;
+                p->setRotation(rot);
+                p->setScale(sc);
+                p->m_zOrder = z;
                 if (p->m_baseColor) p->m_baseColor->m_colorID = ch;
                 if (p->m_detailColor) p->m_detailColor->m_colorID = ch;
                 if (groupID > 0) p->addToGroup(groupID);
                 created->addObject(p);
             }
         };
+
         auto hasStyle = [&](DecorStyle st) { return g_settings.primaryStyle == st || g_settings.secondaryStyle == static_cast<int>(st); };
         bool glowOnly = (g_settings.workMode == 1);
 
@@ -459,54 +463,90 @@ protected:
             if (!obj) continue;
             CCPoint p = obj->getPosition();
             int z = obj->m_zOrder;
-            if (glowOnly) { spawn(1888, p, 0.f, 1.05f, z + 2, chGlow); spawn(503, {p.x, p.y + 8.f}, 0.f, 0.85f, z + 3, chGlow); continue; }
+            float rot = obj->getRotation();
+            auto type = obj->m_objectType;
+
+            bool isSpike = (type == GameObjectType::Hazard || type == GameObjectType::AnimatedHazard);
+            bool isBlock = (type == GameObjectType::Solid || type == GameObjectType::Slope);
+
+            if (!isSpike && !isBlock) continue;
+
+            // --- SPIKES: Tint spike outline itself + fit clean triangular inner glow inside spike silhouette ---
+            if (isSpike) {
+                // Color the spike's own outline/detail directly to match the chosen style!
+                if (obj->m_baseColor) obj->m_baseColor->m_colorID = chBase;
+                if (obj->m_detailColor) obj->m_detailColor->m_colorID = hasStyle(DecorStyle::Hell) ? chVoid : chDark;
+
+                // Place a scaled inner decorative triangle (ID 1715) strictly inside the spike triangle, never wider than the base
+                float rad = CC_DEGREES_TO_RADIANS(rot);
+                CCPoint innerPos = {p.x - std::sin(rad) * 3.f, p.y - std::cos(rad) * 3.f};
+                spawn(1715, innerPos, rot, 0.58f, z + 1, chGlow);
+
+                if (!glowOnly && g_settings.density >= 1) {
+                    CCPoint coreDotPos = {p.x - std::sin(rad) * 5.f, p.y - std::cos(rad) * 5.f};
+                    spawn(1764, coreDotPos, rot, 0.24f, z + 2, chBase);
+                }
+                continue;
+            }
+
+            // --- BLOCKS & SLOPES ---
+            if (glowOnly) {
+                spawn(503, {p.x, p.y + 8.f}, rot, 0.85f, z + 2, chGlow);
+                spawn(503, {p.x, p.y - 8.f}, rot + 180.f, 0.70f, z + 2, chGlow);
+                continue;
+            }
 
             if (hasStyle(DecorStyle::Glow)) {
-                if (g_settings.structureFill) spawn(211, p, 0.f, 0.94f, z - 2, chDark);
-                spawn(467, p, 0.f, 0.86f, z + 1, chBase);
-                spawn(503, {p.x, p.y + 8.f}, 0.f, 0.88f, z + 2, chGlow);
-                spawn(503, {p.x, p.y - 8.f}, 180.f, 0.72f, z + 2, chGlow);
+                if (g_settings.structureFill) spawn(211, p, rot, 0.96f, z - 2, chDark);
+                spawn(503, {p.x, p.y + 8.f}, rot, 0.88f, z + 1, chGlow);
+                spawn(503, {p.x, p.y - 8.f}, rot + 180.f, 0.68f, z + 1, chGlow);
+                spawn(1753, {p.x, p.y + 11.f}, rot, 0.75f, z + 2, chBase);
+                spawn(1753, {p.x, p.y - 11.f}, rot, 0.75f, z + 2, chBase);
                 if (g_settings.density >= 1) {
-                    spawn(467, {p.x - 8.f, p.y + 8.f}, 0.f, 0.28f, z + 3, chBase);
-                    spawn(467, {p.x + 8.f, p.y - 8.f}, 0.f, 0.28f, z + 3, chBase);
-                    spawn(1888, p, 0.f, 0.95f, z + 3, chGlow);
+                    spawn(1764, {p.x - 9.f, p.y + 9.f}, rot, 0.32f, z + 3, chBase);
+                    spawn(1764, {p.x + 9.f, p.y - 9.f}, rot, 0.32f, z + 3, chBase);
                 }
-                if (g_settings.density >= 2) spawn(467, p, 45.f, 0.34f, z + 4, chBase);
+                if (g_settings.density >= 2) {
+                    spawn(1715, p, rot, 0.35f, z + 3, chBase);
+                }
             }
+
             if (hasStyle(DecorStyle::Hell)) {
-                if (g_settings.structureFill) spawn(211, p, 0.f, 0.95f, z - 2, chVoid);
-                spawn(467, p, 0.f, 0.88f, z + 1, chBase);
-                spawn(1888, p, 0.f, 1.25f, z - 1, chGlow);
+                if (g_settings.structureFill) spawn(211, p, rot, 0.96f, z - 2, chVoid);
+                spawn(503, {p.x, p.y - 7.f}, rot + 180.f, 0.85f, z + 1, chGlow);
+                spawn(1753, {p.x, p.y + 11.f}, rot, 0.78f, z + 2, chBase);
+                spawn(1753, {p.x, p.y - 11.f}, rot, 0.78f, z + 2, chBase);
                 if (g_settings.density >= 1) {
-                    spawn(1764, {p.x - 9.f, p.y + 9.f}, 0.f, 0.42f, z + 2, chBase);
-                    spawn(1764, {p.x + 9.f, p.y + 9.f}, 0.f, 0.42f, z + 2, chBase);
-                    spawn(1764, {p.x - 9.f, p.y - 9.f}, 0.f, 0.42f, z + 2, chBase);
-                    spawn(1764, {p.x + 9.f, p.y - 9.f}, 0.f, 0.42f, z + 2, chBase);
+                    spawn(1764, {p.x - 9.f, p.y + 9.f}, rot, 0.36f, z + 3, chBase);
+                    spawn(1764, {p.x + 9.f, p.y + 9.f}, rot, 0.36f, z + 3, chBase);
+                    spawn(1764, {p.x - 9.f, p.y - 9.f}, rot, 0.36f, z + 3, chBase);
+                    spawn(1764, {p.x + 9.f, p.y - 9.f}, rot, 0.36f, z + 3, chBase);
                 }
                 if (g_settings.density >= 2) {
-                    spawn(1715, {p.x - 5.f, p.y - 2.f}, 0.f, 0.48f, z + 3, chBase);
-                    spawn(1715, {p.x + 5.f, p.y - 2.f}, 0.f, 0.48f, z + 3, chBase);
+                    spawn(1715, {p.x, p.y - 2.f}, rot, 0.42f, z + 3, chBase);
                 }
             }
+
             if (hasStyle(DecorStyle::Core)) {
-                if (g_settings.structureFill) spawn(211, p, 0.f, 0.94f, z - 2, chDark);
-                spawn(467, p, 0.f, 0.90f, z + 1, chVoid);
-                spawn(1705, p, 22.5f, 0.56f, z + 2, chVoid);
-                spawn(467, p, 0.f, 0.36f, z + 3, chBase);
-                spawn(1888, p, 0.f, 0.75f, z + 3, chGlow);
+                if (g_settings.structureFill) spawn(211, p, rot, 0.96f, z - 2, chDark);
+                spawn(1753, {p.x, p.y + 10.f}, rot, 0.82f, z + 1, chVoid);
+                spawn(1753, {p.x, p.y - 10.f}, rot, 0.82f, z + 1, chVoid);
+                spawn(1753, {p.x - 10.f, p.y}, rot + 90.f, 0.82f, z + 1, chVoid);
+                spawn(1753, {p.x + 10.f, p.y}, rot + 90.f, 0.82f, z + 1, chVoid);
+                spawn(1705, p, rot + 22.5f, 0.42f, z + 2, chVoid);
+                spawn(1764, p, rot, 0.45f, z + 3, chBase);
+                spawn(503, p, rot, 0.55f, z + 3, chGlow);
                 if (g_settings.density >= 1) {
-                    spawn(1764, {p.x - 10.f, p.y + 10.f}, 0.f, 0.35f, z + 4, chBase);
-                    spawn(1764, {p.x + 10.f, p.y - 10.f}, 0.f, 0.35f, z + 4, chBase);
-                }
-                if (g_settings.density >= 2) {
-                    spawn(1705, {p.x - 8.f, p.y - 8.f}, 0.f, 0.28f, z + 2, chBase);
-                    spawn(1705, {p.x + 8.f, p.y + 8.f}, 15.f, 0.28f, z + 2, chBase);
+                    spawn(1764, {p.x - 9.f, p.y + 9.f}, rot, 0.28f, z + 4, chBase);
+                    spawn(1764, {p.x + 9.f, p.y - 9.f}, rot, 0.28f, z + 4, chBase);
                 }
             }
+
             if (g_settings.airDecor) {
-                spawn(1888, {p.x + 18.f, p.y + 22.f}, 0.f, 0.40f, z + 4, chGlow);
-                spawn(1764, {p.x - 18.f, p.y + 20.f}, 0.f, 0.35f, z + 4, chBase);
-                if (g_settings.density >= 2) spawn(1715, {p.x, p.y + 21.f}, 0.f, 0.35f, z + 4, chBase);
+                spawn(1764, {p.x - 10.f, p.y + 20.f}, 0.f, 0.28f, z + 4, chBase);
+                if (g_settings.density >= 2) {
+                    spawn(1715, {p.x + 10.f, p.y + 22.f}, 0.f, 0.28f, z + 4, chBase);
+                }
             }
         }
 
