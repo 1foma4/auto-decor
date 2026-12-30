@@ -412,7 +412,10 @@ protected:
         if (lel->m_objects) {
             for (auto* o : CCArrayExt<GameObject*>(lel->m_objects)) {
                 if (!o || !o->m_groups) continue;
-                for (int i = 0; i < o->m_groupCount; ++i) if (o->m_groups[i] > 0 && o->m_groups[i] < 1000) used[o->m_groups[i]] = true;
+                for (int i = 0; i < o->m_groupCount; ++i) {
+                    short g = (*o->m_groups)[i];
+                    if (g > 0 && g < 1000) used[g] = true;
+                }
             }
         }
         for (int g = 1; g < 999; ++g) if (!used[g]) return g;
