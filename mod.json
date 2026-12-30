@@ -1,1 +1,15 @@
+{
+	"geode": "6.2.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "1foma4.auto-decor",
+	"name": "AUTO DECOR",
+	"version": "v0.1.0",
+	"developer": "1foma4",
+	"description": "Automatic object decorator for Geometry Dash editor.",
+	"dependencies": {
+		"geode.node-ids": ">=v1.25.1"
+	}
+}
 
